@@ -116,6 +116,35 @@ JSON.stringify = function (value, ...args) {
   }
 });
 
+test('worker: completes when the raw facts cannot be stringified as one document', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archify-large-facts-'));
+  const preload = path.join(dir, 'large-facts.cjs');
+  const nodeOptions = process.env.NODE_OPTIONS;
+  t.after(() => {
+    if (nodeOptions === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = nodeOptions;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  // Stands in for V8's string limit (issue #1553): the whole raw-facts
+  // document is too large for one string, while each record still fits.
+  fs.writeFileSync(preload, `const stringify = JSON.stringify;
+JSON.stringify = function (value, ...args) {
+  if (value && typeof value === 'object' && 'callModel' in value && 'languageScope' in value) throw new RangeError('Invalid string length');
+  return stringify(value, ...args);
+};
+`);
+  const root = path.join(BAUIFY_ROOT, 'test/fixtures/ts-basic');
+  const unrestricted = await runWorker({ root, out: path.join(dir, 'unrestricted'), language: 'ts' });
+  process.env.NODE_OPTIONS = `${nodeOptions || ''} --require "${preload.replaceAll('\\', '/')}"`.trim();
+  const limited = await runWorker({ root, out: path.join(dir, 'limited'), language: 'ts' });
+  assert.equal(limited.status, 'ok');
+  assert.equal(limited.extract.files, unrestricted.extract.files);
+  for (const name of ['raw-facts.json', 'module-graph.json', 'findings.json']) {
+    assert.ok(fs.readFileSync(path.join(dir, 'limited', name)).equals(fs.readFileSync(path.join(dir, 'unrestricted', name))), name);
+  }
+  assert.ok(fs.statSync(path.join(dir, 'limited', 'repo.analysis.html')).size > 0);
+});
+
 test('serve: delivers, waits for an authorized click, reuses the completed analysis', { skip: ARCHIFY_AVAILABLE ? false : 'needs an Archify checkout' }, async (t) => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'archify-click-analysis-'));
   t.after(() => fs.rmSync(out, { recursive: true, force: true }));

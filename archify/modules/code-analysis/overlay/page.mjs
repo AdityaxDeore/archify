@@ -9,7 +9,7 @@ import { fail, receipt } from '../core/index.mjs';
 import { schemaErrors } from '../schemas/index.mjs';
 import { buildGraph, evaluateGraph, extractFacts, loadBaseline, loadPrevious, readJsonInput, reviewSummary, stableJson, validateFacts } from '../lib/analysis.mjs';
 import { reviewAnalysis, savedReviewFor } from '../lib/review.mjs';
-import { assertFactsMatch, documentDigest, factsSnapshotId } from '../lib/snapshot.mjs';
+import { assertFactsMatch, documentDigest, factsSnapshotId, writeStableJson } from '../lib/snapshot.mjs';
 import { matchingPreviousPullRequest, retainVerificationBaselines, sameVerificationRepository, verificationContexts } from '../lib/verification-history.mjs';
 import { buildOverlay } from './inject.mjs';
 import { capturedSourceWriter } from '../lib/output.mjs';
@@ -94,13 +94,13 @@ export function analyzeRepository({ root, ir = null, html = null, out, locale = 
     facts.repository = { ...facts.repository, ...source };
     facts.repository.snapshotId = factsSnapshotId(facts);
   }
-  fs.writeFileSync(path.join(dir, 'raw-facts.json'), stableJson(facts));
+  writeStableJson(path.join(dir, 'raw-facts.json'), facts);
   onStage('graph');
   const graph = buildGraph(facts, cfg);
-  fs.writeFileSync(path.join(dir, 'module-graph.json'), stableJson(graph));
+  writeStableJson(path.join(dir, 'module-graph.json'), graph);
   onStage('evaluate');
   const findings = evaluateGraph(graph, cfg, facts, { root: absRoot });
-  fs.writeFileSync(path.join(dir, 'findings.json'), stableJson(findings));
+  writeStableJson(path.join(dir, 'findings.json'), findings);
   const prior = loadPrevious(previous);
   const review = reviewAnalysis(findings, facts, { baseline: loadBaseline(baseline), previous: prior });
   const previousDir = previous ? path.dirname(previous) : null;
