@@ -89,7 +89,7 @@ export function missingAnalysisDependencies(root = moduleRoot) {
 
 export const USAGE = `Usage:
   archify code-analysis serve <repo-root> --out <dir> [--ir <architecture.json>] [--locale en|zh-CN]
-                              [--pr <GitHub-URL-or-number> [--repository OWNER/REPO] | --base <commit> --head <commit>] [--scope path] [--language ts|py|java|kotlin|go|rust|c|cpp] [--map overlay-map.json] [--config file.json]
+                              [--pr <GitHub-URL-or-number> [--repository OWNER/REPO] [--scope path] | --base <commit> --head <commit> [--scope path]] [--language ts|py|java|kotlin|go|rust|c|cpp] [--map overlay-map.json] [--config file.json]
                               [--baseline baseline.json] [--quality standard|showcase]
 
 Without --ir, opens a standalone workbench with Atlas and analyzes on page load.
@@ -120,7 +120,7 @@ export function parseArgs(argv) {
   if (Boolean(base) !== Boolean(head)) throw usageError('--base and --head must be provided together.');
   if (base && options['--pr']) throw usageError('Choose either --pr or --base with --head.');
   if (!options['--pr'] && options['--repository']) throw usageError('--repository requires --pr.');
-  if (!options['--pr'] && !base && options['--scope']) throw usageError('--scope requires --pr or --base with --head.');
+  if (!options['--pr'] && !base && options['--scope']) throw usageError('--scope requires --pr or --base with --head. To narrow a working-tree analysis, set "include" patterns such as "src/**" in a --config file; the repository root and IR source paths stay unchanged.');
   return { repo, options };
 }
 

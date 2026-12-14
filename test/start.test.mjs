@@ -14,6 +14,22 @@ test('unified start documents standalone output and rejects a map without archit
   assert.match(invalid.stderr, /--map requires --ir/);
 });
 
+test('start help offers --scope only with PR or pinned commits, and a working-tree --scope names the include alternative', () => {
+  const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0);
+  for (const command of ['start', 'code-analysis prepare', 'code-analysis serve']) {
+    const line = help.stdout.split('\n').find(text => text.trim().startsWith(`archify ${command} `));
+    assert.ok(line, command);
+    assert.match(line, /\[--pr <URL-or-number> \[--repository OWNER\/REPO\] \[--scope path\] \| --base <commit> --head <commit> \[--scope path\]\]/, command);
+    assert.doesNotMatch(line, /--head <commit>\] \[--scope path\]/, command);
+  }
+  const invalid = spawnSync(process.execPath, [cli, 'start', '.', '--scope', 'src'], { encoding: 'utf8' });
+  assert.equal(invalid.status, 2);
+  assert.doesNotMatch(invalid.stderr, /at parseArgs|at startAnalysisView/);
+  assert.match(invalid.stderr, /--scope requires --pr or --base with --head\./);
+  assert.match(invalid.stderr, /"include" patterns such as "src\/\*\*" in a --config file/);
+});
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
